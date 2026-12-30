@@ -1,83 +1,251 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import DogList from '../components/DogList.astro';
-
-const API_SERVER_URL = process.env.API_SERVER_URL || 'http://localhost:5100';
-const PAGE_SIZE = 6;
-
-let dogs = [];
-let page = 1;
-let totalPages = 1;
-let error: string | null = null;
-
-const currentPage = Math.max(1, Number(Astro.url.searchParams.get('page')) || 1);
-
-try {
-  const response = await fetch(`${API_SERVER_URL}/api/dogs?page=${currentPage}&per_page=${PAGE_SIZE}`);
-  if (response.ok) {
-    const data = await response.json();
-    dogs = data.dogs;
-    page = data.page;
-    totalPages = data.total_pages;
-  } else {
-    error = `Failed to fetch data: ${response.status} ${response.statusText}`;
-  }
-} catch (err) {
-  error = `Error: ${err instanceof Error ? err.message : String(err)}`;
-}
 ---
 
-<Layout title="Tailspin Shelter - Find Your Forever Friend">
-  <div class="py-8">
-    <div class="max-w-3xl mb-10">
-      <h1 class="text-4xl font-bold mb-4 text-slate-100">Welcome to Tailspin Shelter</h1>
-      <p class="text-xl text-slate-300">Find your perfect companion from our wonderful selection of dogs looking for their forever homes.</p>
-    </div>
+<Layout title="محاسبة الزجاج - لوحة التحكم">
+  <div class="grid min-h-[calc(100vh-80px)] grid-cols-1 gap-5 lg:grid-cols-[220px_1fr]">
+    <aside class="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+      <nav id="nav" class="grid gap-1">
+        <button class="nav-btn active" data-view="dashboard">لوحة التحكم</button>
+        <button class="nav-btn" data-view="invoices">الفواتير</button>
+        <button class="nav-btn" data-view="customers">العملاء</button>
+        <button class="nav-btn" data-view="suppliers">الموردون</button>
+        <button class="nav-btn" data-view="products">الأصناف والخامات</button>
+        <button class="nav-btn" data-view="payments">المدفوعات والأرصدة</button>
+        <button class="nav-btn" data-view="expenses">المصروفات</button>
+      </nav>
+    </aside>
 
-    {error ? (
-      <div class="text-center py-12 bg-slate-800/50 backdrop-blur-sm rounded-xl border border-slate-700" data-testid="error-message">
-        <p class="text-red-400">{error}</p>
+    <main class="min-w-0">
+      <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="text-sm text-slate-500" id="dateLabel"></p>
+          <h2 class="text-2xl font-bold text-slate-900" id="pageTitle">لوحة التحكم</h2>
+        </div>
+        <button id="primaryAction" class="rounded-xl bg-cyan-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-cyan-800">+ فاتورة جديدة</button>
       </div>
-    ) : (
-      <>
-        <DogList dogs={dogs} />
 
-        {totalPages > 1 && (
-          <nav class="flex justify-center items-center gap-2 mt-10" data-testid="pagination">
-            {page > 1 ? (
-              <a
-                href={`/?page=${page - 1}`}
-                class="px-4 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:border-blue-500/50 hover:text-blue-400 transition-colors"
-                data-testid="pagination-prev"
-              >
-                ← Previous
-              </a>
-            ) : (
-              <span class="px-4 py-2 rounded-lg bg-slate-800/50 border border-slate-700/50 text-slate-600 cursor-not-allowed">
-                ← Previous
-              </span>
-            )}
-
-            <span class="px-4 py-2 text-slate-300" data-testid="pagination-info">
-              Page {page} of {totalPages}
-            </span>
-
-            {page < totalPages ? (
-              <a
-                href={`/?page=${page + 1}`}
-                class="px-4 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:border-blue-500/50 hover:text-blue-400 transition-colors"
-                data-testid="pagination-next"
-              >
-                Next →
-              </a>
-            ) : (
-              <span class="px-4 py-2 rounded-lg bg-slate-800/50 border border-slate-700/50 text-slate-600 cursor-not-allowed">
-                Next →
-              </span>
-            )}
-          </nav>
-        )}
-      </>
-    )}
+      <section id="content" class="grid gap-5"></section>
+    </main>
   </div>
 </Layout>
+
+<style is:global>
+  body { background:#f5f7fa; color:#0f172a; }
+  .nav-btn { width:100%; border-radius:10px; padding:10px 12px; text-align:right; color:#64748b; font-size:14px; }
+  .nav-btn:hover { background:#f1f5f9; color:#0f172a; }
+  .nav-btn.active { background:#ecfeff; color:#0e7490; font-weight:700; }
+  .card { border:1px solid #e2e8f0; border-radius:16px; background:white; padding:18px; box-shadow:0 1px 2px rgb(15 23 42 / .03); }
+  .metric { border:1px solid #e2e8f0; border-radius:16px; background:white; padding:17px; }
+  .metric-value { margin-top:7px; font-size:24px; font-weight:800; color:#0f172a; direction:ltr; text-align:right; }
+  .field { display:grid; gap:6px; font-size:13px; color:#475569; }
+  .field input, .field select, .field textarea { width:100%; border:1px solid #cbd5e1; border-radius:10px; background:white; padding:9px 10px; color:#0f172a; outline:none; }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color:#0891b2; box-shadow:0 0 0 3px #cffafe; }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; }
+  th { background:#f8fafc; color:#64748b; font-size:12px; font-weight:700; text-align:right; padding:11px 12px; border-bottom:1px solid #e2e8f0; }
+  td { font-size:13px; padding:11px 12px; border-bottom:1px solid #f1f5f9; color:#334155; }
+  .badge { display:inline-flex; border-radius:999px; padding:4px 9px; font-size:11px; font-weight:700; }
+  .badge-sale { background:#ecfdf5; color:#047857; }
+  .badge-purchase { background:#fff7ed; color:#c2410c; }
+  .danger { color:#dc2626; }
+  .icon-btn { border:1px solid #e2e8f0; border-radius:8px; padding:5px 8px; background:white; color:#64748b; }
+  .icon-btn:hover { border-color:#94a3b8; color:#0f172a; }
+</style>
+
+<script>
+  const API = 'http://localhost:5100';
+  let currentView = 'dashboard';
+  const titles: Record<string, string> = {
+    dashboard:'لوحة التحكم', invoices:'الفواتير', customers:'العملاء', suppliers:'الموردون',
+    products:'الأصناف والخامات', payments:'المدفوعات والأرصدة', expenses:'المصروفات'
+  };
+  const content = document.querySelector('#content')!;
+  const pageTitle = document.querySelector('#pageTitle')!;
+  const primaryAction = document.querySelector('#primaryAction') as HTMLButtonElement;
+
+  document.querySelector('#dateLabel')!.textContent = new Intl.DateTimeFormat('ar-EG', { weekday:'long', year:'numeric', month:'long', day:'numeric' }).format(new Date());
+
+  async function get(path: string) {
+    const response = await fetch(API + path);
+    if (!response.ok) throw new Error(await response.text());
+    return response.json();
+  }
+  async function send(path: string, method='POST', body?: any) {
+    const response = await fetch(API + path, { method, headers:{'Content-Type':'application/json'}, body: body ? JSON.stringify(body) : undefined });
+    if (!response.ok) throw new Error((await response.json()).error || 'تعذر حفظ البيانات');
+    return response.json();
+  }
+  const money = (n: number) => new Intl.NumberFormat('ar-EG', { minimumFractionDigits:0, maximumFractionDigits:2 }).format(n || 0) + ' ر.س';
+  const escapeHtml = (value: any) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+
+  async function renderDashboard() {
+    const d = await get('/api/dashboard');
+    content.innerHTML = `
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="metric"><div class="text-sm text-slate-500">إجمالي المبيعات</div><div class="metric-value">${money(d.sales)}</div></div>
+        <div class="metric"><div class="text-sm text-slate-500">المشتريات</div><div class="metric-value">${money(d.purchases)}</div></div>
+        <div class="metric"><div class="text-sm text-slate-500">المصروفات</div><div class="metric-value">${money(d.expenses)}</div></div>
+        <div class="metric"><div class="text-sm text-slate-500">ذمم العملاء</div><div class="metric-value">${money(d.receivables)}</div></div>
+      </div>
+      <div class="grid gap-5 xl:grid-cols-[1.4fr_.6fr]">
+        <div class="card">
+          <div class="mb-3 flex items-center justify-between"><h3 class="font-bold">أحدث الفواتير</h3><button class="text-sm font-bold text-cyan-700" data-go="invoices">عرض الكل</button></div>
+          <div class="table-wrap"><table><thead><tr><th>الرقم</th><th>الطرف</th><th>النوع</th><th>الإجمالي</th><th>المتبقي</th></tr></thead><tbody>
+          ${d.recent_invoices.map((i:any) => `<tr><td>${escapeHtml(i.number)}</td><td>${escapeHtml(i.party_name)}</td><td><span class="badge ${i.type==='sale'?'badge-sale':'badge-purchase'}">${i.type==='sale'?'بيع':'شراء'}</span></td><td>${money(i.total)}</td><td>${money(i.balance)}</td></tr>`).join('')}
+          </tbody></table></div>
+        </div>
+        <div class="card">
+          <h3 class="mb-4 font-bold">ملخص سريع</h3>
+          <div class="grid gap-3 text-sm">
+            <div class="flex justify-between"><span class="text-slate-500">مساحة المبيعات</span><b dir="ltr">${d.sales_area_m2} م²</b></div>
+            <div class="flex justify-between"><span class="text-slate-500">العملاء</span><b>${d.customers}</b></div>
+            <div class="flex justify-between"><span class="text-slate-500">الموردون</span><b>${d.suppliers}</b></div>
+            <div class="flex justify-between"><span class="text-slate-500">الأصناف</span><b>${d.products}</b></div>
+            <div class="flex justify-between"><span class="text-slate-500">ذمم الموردين</span><b>${money(d.payables)}</b></div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function modal(title: string, fields: string, submitLabel='حفظ', onSubmit: (form: HTMLFormElement)=>Promise<void>) {
+    content.insertAdjacentHTML('beforeend', `<div id="modal" class="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4"><div class="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-5 shadow-xl"><div class="mb-4 flex items-center justify-between"><h3 class="text-lg font-bold">${title}</h3><button id="closeModal" class="icon-btn">إغلاق</button></div><form id="modalForm" class="grid gap-4">${fields}<button class="rounded-xl bg-cyan-700 px-4 py-2.5 font-bold text-white">${submitLabel}</button></form></div></div>`);
+    document.querySelector('#closeModal')!.addEventListener('click', () => document.querySelector('#modal')?.remove());
+    document.querySelector('#modalForm')!.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      await onSubmit(event.currentTarget as HTMLFormElement);
+    });
+  }
+
+  async function renderSimple(resource: 'customers'|'suppliers'|'products', title: string) {
+    const items = await get('/api/' + resource);
+    const isProduct = resource === 'products';
+    content.innerHTML = `<div class="card"><div class="table-wrap"><table><thead><tr>${isProduct?'<th>الصنف</th><th>السُمك</th><th>التصنيف</th><th>التكلفة/م²</th><th>البيع/م²</th><th>المخزون</th>':'<th>الاسم</th><th>الهاتف</th><th>العنوان</th>'}<th></th></tr></thead><tbody>${items.map((i:any)=>`<tr>${isProduct?`<td>${escapeHtml(i.name)}</td><td>${escapeHtml(i.thickness)}</td><td>${escapeHtml(i.category)}</td><td>${money(i.cost_per_m2)}</td><td>${money(i.sell_per_m2)}</td><td>${i.stock_m2} م²`:`<td>${escapeHtml(i.name)}</td><td dir="ltr">${escapeHtml(i.phone)}</td><td>${escapeHtml(i.address)}</td>`}<td><button class="icon-btn delete-item" data-id="${i.id}">حذف</button></td></tr>`).join('')}</tbody></table></div></div>`;
+    content.querySelectorAll('.delete-item').forEach(button => button.addEventListener('click', async () => {
+      if (!confirm('تأكيد الحذف؟')) return;
+      await send('/api/' + resource + '/' + (button as HTMLElement).dataset.id, 'DELETE');
+      renderView();
+    }));
+  }
+
+  async function addSimple(resource: 'customers'|'suppliers'|'products') {
+    const isProduct = resource === 'products';
+    modal(isProduct?'إضافة صنف':'إضافة عنصر',
+      `<div class="grid gap-3 sm:grid-cols-2"><label class="field">الاسم<input name="name" required></label>${isProduct?`<label class="field">السُمك<input name="thickness"></label><label class="field">التصنيف<input name="category"></label><label class="field">المخزون م²<input name="stock_m2" type="number" step="0.01" value="0"></label><label class="field">التكلفة للمتر²<input name="cost_per_m2" type="number" step="0.01"></label><label class="field">سعر البيع للمتر²<input name="sell_per_m2" type="number" step="0.01"></label>`:`<label class="field">الهاتف<input name="phone"></label><label class="field">العنوان<input name="address"></label>`}</div>`,
+      'حفظ', async form => {
+        const data = Object.fromEntries(new FormData(form).entries());
+        await send('/api/' + resource, 'POST', data);
+        document.querySelector('#modal')?.remove();
+        renderView();
+      });
+  }
+
+  async function renderInvoices() {
+    const invoices = await get('/api/invoices');
+    content.innerHTML = `<div class="card"><div class="table-wrap"><table><thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>الطرف</th><th>النوع</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th></th></tr></thead><tbody>${invoices.map((i:any)=>`<tr><td>${escapeHtml(i.number)}</td><td>${escapeHtml(i.invoice_date)}</td><td>${escapeHtml(i.party_name)}</td><td><span class="badge ${i.type==='sale'?'badge-sale':'badge-purchase'}">${i.type==='sale'?'بيع':'شراء'}</span></td><td>${money(i.total)}</td><td>${money(i.paid)}</td><td>${money(i.balance)}</td><td><button class="icon-btn delete-invoice" data-id="${i.id}">حذف</button></td></tr>`).join('')}</tbody></table></div></div>`;
+    content.querySelectorAll('.delete-invoice').forEach(button => button.addEventListener('click', async () => {
+      if (!confirm('تأكيد حذف الفاتورة؟')) return;
+      await send('/api/invoices/' + (button as HTMLElement).dataset.id, 'DELETE');
+      renderView();
+    }));
+  }
+
+  async function addInvoice() {
+    const [customers, suppliers, products] = await Promise.all([get('/api/customers'), get('/api/suppliers'), get('/api/products')]);
+    let partyOptions = `<optgroup label="العملاء">${customers.map((c:any)=>`<option value="${c.id}|customer|${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('')}</optgroup><optgroup label="الموردون">${suppliers.map((s:any)=>`<option value="${s.id}|supplier|${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`).join('')}</optgroup>`;
+    let productOptions = products.map((p:any)=>`<option value="${p.id}" data-price="${p.sell_per_m2}">${escapeHtml(p.name)} - ${p.thickness}</option>`).join('');
+    modal('إنشاء فاتورة', `
+      <div class="grid gap-3 sm:grid-cols-3"><label class="field">رقم الفاتورة<input name="number" value="INV-${Math.floor(Date.now()/1000)}"></label><label class="field">النوع<select name="type"><option value="sale">فاتورة بيع</option><option value="purchase">فاتورة شراء</option></select></label><label class="field">التاريخ<input name="invoice_date" type="date" value="${new Date().toISOString().slice(0,10)}"></label></div>
+      <label class="field">الطرف<select name="party">${partyOptions}</select></label>
+      <div class="rounded-xl border border-slate-200 p-3"><div class="mb-3 grid gap-2 sm:grid-cols-[1.4fr_.7fr_.7fr_.7fr_.7fr]">
+        <label class="field">الصنف<select id="lineProduct"><option value="">صنف يدوي</option>${productOptions}</select></label>
+        <label class="field">العرض م<input id="lineWidth" type="number" step="0.01" value="1"></label><label class="field">الارتفاع م<input id="lineHeight" type="number" step="0.01" value="1"></label><label class="field">الكمية<input id="lineQty" type="number" step="0.01" value="1"></label><label class="field">السعر/م²<input id="linePrice" type="number" step="0.01" value="0"></label>
+      </div><button type="button" id="addLine" class="rounded-lg bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700">+ إضافة سطر</button><div id="lines" class="mt-3 grid gap-2"></div></div>
+      <div class="grid gap-3 sm:grid-cols-3"><label class="field">الخصم<input name="discount" type="number" step="0.01" value="0"></label><label class="field">الضريبة<input name="tax" type="number" step="0.01" value="0"></label><label class="field">المدفوع الآن<input name="paid" type="number" step="0.01" value="0"></label></div><label class="field">ملاحظات<textarea name="notes"></textarea></label>`,
+      'حفظ الفاتورة', async form => {
+        const fd = new FormData(form);
+        const party = String(fd.get('party')).split('|');
+        const lines = Array.from(document.querySelectorAll('#lines [data-line]')).map(el => JSON.parse((el as HTMLElement).dataset.line!));
+        if (!lines.length) throw new Error('أضف بنداً واحداً على الأقل');
+        await send('/api/invoices', 'POST', { number:String(fd.get('number')), type:String(fd.get('type')), party_id:Number(party[0]), party_name:party[2], invoice_date:String(fd.get('invoice_date')), discount:Number(fd.get('discount')), tax:Number(fd.get('tax')), paid:Number(fd.get('paid')), notes:String(fd.get('notes')), lines });
+        document.querySelector('#modal')?.remove();
+        renderView();
+      });
+    const productSelect = document.querySelector('#lineProduct') as HTMLSelectElement;
+    productSelect.addEventListener('change', () => {
+      const option = productSelect.selectedOptions[0] as HTMLOptionElement;
+      (document.querySelector('#linePrice') as HTMLInputElement).value = option.dataset.price || '0';
+    });
+    document.querySelector('#addLine')!.addEventListener('click', () => {
+      const product = productSelect.selectedOptions[0];
+      const width = Number((document.querySelector('#lineWidth') as HTMLInputElement).value);
+      const height = Number((document.querySelector('#lineHeight') as HTMLInputElement).value);
+      const quantity = Number((document.querySelector('#lineQty') as HTMLInputElement).value);
+      const price = Number((document.querySelector('#linePrice') as HTMLInputElement).value);
+      const area = width * height * quantity;
+      const line = { product_id: product.value ? Number(product.value) : null, description: product.value ? product.textContent! : 'صنف زجاج', width_m:width, height_m:height, quantity, unit_price:price };
+      const el = document.createElement('div');
+      el.className = 'flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm';
+      el.dataset.line = JSON.stringify(line);
+      el.innerHTML = `<b>${escapeHtml(line.description)}</b><span dir="ltr">${area.toFixed(2)} م² × ${price} = ${(area*price).toFixed(2)} ر.س</span>`;
+      document.querySelector('#lines')!.appendChild(el);
+    });
+  }
+
+  async function renderExpenses() {
+    const expenses = await get('/api/expenses');
+    content.innerHTML = `<div class="card"><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الوصف</th><th>التصنيف</th><th>المبلغ</th><th></th></tr></thead><tbody>${expenses.map((i:any)=>`<tr><td>${escapeHtml(i.expense_date)}</td><td>${escapeHtml(i.description)}</td><td>${escapeHtml(i.category)}</td><td>${money(i.amount)}</td><td><button class="icon-btn delete-expense" data-id="${i.id}">حذف</button></td></tr>`).join('')}</tbody></table></div></div>`;
+    content.querySelectorAll('.delete-expense').forEach(button => button.addEventListener('click', async () => {
+      if (!confirm('تأكيد الحذف؟')) return;
+      await send('/api/expenses/' + (button as HTMLElement).dataset.id, 'DELETE');
+      renderView();
+    }));
+  }
+  function addExpense() {
+    modal('تسجيل مصروف', `<div class="grid gap-3 sm:grid-cols-2"><label class="field">الوصف<input name="description" required></label><label class="field">التصنيف<input name="category" value="عام"></label><label class="field">المبلغ<input name="amount" type="number" step="0.01" required></label><label class="field">التاريخ<input name="expense_date" type="date" value="${new Date().toISOString().slice(0,10)}"></label></div>`, 'حفظ المصروف', async form => {
+      await send('/api/expenses','POST',Object.fromEntries(new FormData(form).entries()));
+      document.querySelector('#modal')?.remove(); renderView();
+    });
+  }
+  async function renderPayments() {
+    const [payments, invoices] = await Promise.all([get('/api/payments'), get('/api/invoices')]);
+    content.innerHTML = `<div class="grid gap-5 xl:grid-cols-[.9fr_1.1fr]"><div class="card"><h3 class="mb-3 font-bold">فواتير مستحقة</h3><div class="table-wrap"><table><thead><tr><th>الرقم</th><th>الطرف</th><th>المتبقي</th></tr></thead><tbody>${invoices.filter((i:any)=>i.balance>0).map((i:any)=>`<tr><td>${escapeHtml(i.number)}</td><td>${escapeHtml(i.party_name)}</td><td>${money(i.balance)}</td></tr>`).join('')}</tbody></table></div></div><div class="card"><h3 class="mb-3 font-bold">سجل المدفوعات</h3><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الطرف</th><th>الطريقة</th><th>المبلغ</th></tr></thead><tbody>${payments.map((i:any)=>`<tr><td>${escapeHtml(i.payment_date)}</td><td>${escapeHtml(i.party_name)}</td><td>${escapeHtml(i.method)}</td><td>${money(i.amount)}</td></tr>`).join('')}</tbody></table></div></div></div>`;
+  }
+  async function addPayment() {
+    const invoices = await get('/api/invoices');
+    const open = invoices.filter((i:any)=>i.balance>0);
+    modal('تسجيل دفعة', `<div class="grid gap-3 sm:grid-cols-2"><label class="field">فاتورة<select name="invoice_id">${open.map((i:any)=>`<option value="${i.id}">${escapeHtml(i.number)} - ${escapeHtml(i.party_name)} (${money(i.balance)})</option>`).join('')}</select></label><label class="field">المبلغ<input name="amount" type="number" step="0.01" required></label><label class="field">طريقة الدفع<select name="method"><option>نقدي</option><option>تحويل بنكي</option><option>شبكة</option></select></label><label class="field">التاريخ<input name="payment_date" type="date" value="${new Date().toISOString().slice(0,10)}"></label></div><label class="field">ملاحظة<input name="note"></label>`, 'حفظ الدفعة', async form => {
+      const fd = new FormData(form); const invoice = open.find((i:any)=>i.id===Number(fd.get('invoice_id')));
+      await send('/api/payments','POST',{invoice_id:Number(fd.get('invoice_id')), party_type:invoice.type==='sale'?'customer':'supplier', party_name:invoice.party_name, amount:Number(fd.get('amount')), method:String(fd.get('method')), payment_date:String(fd.get('payment_date')), note:String(fd.get('note'))});
+      document.querySelector('#modal')?.remove(); renderView();
+    });
+  }
+
+  async function renderView() {
+    pageTitle.textContent = titles[currentView];
+    primaryAction.classList.remove('hidden');
+    try {
+      if (currentView==='dashboard') { await renderDashboard(); primaryAction.textContent='+ فاتورة جديدة'; primaryAction.onclick=addInvoice; }
+      else if (currentView==='invoices') { await renderInvoices(); primaryAction.textContent='+ فاتورة جديدة'; primaryAction.onclick=addInvoice; }
+      else if (currentView==='customers') { await renderSimple('customers','العملاء'); primaryAction.textContent='+ عميل جديد'; primaryAction.onclick=()=>addSimple('customers'); }
+      else if (currentView==='suppliers') { await renderSimple('suppliers','الموردون'); primaryAction.textContent='+ مورد جديد'; primaryAction.onclick=()=>addSimple('suppliers'); }
+      else if (currentView==='products') { await renderSimple('products','الأصناف'); primaryAction.textContent='+ صنف جديد'; primaryAction.onclick=()=>addSimple('products'); }
+      else if (currentView==='payments') { await renderPayments(); primaryAction.textContent='+ تسجيل دفعة'; primaryAction.onclick=addPayment; }
+      else if (currentView==='expenses') { await renderExpenses(); primaryAction.textContent='+ مصروف جديد'; primaryAction.onclick=addExpense; }
+    } catch (error) {
+      content.innerHTML = `<div class="card text-center"><p class="font-bold text-red-600">تعذر الاتصال بخادم المحاسبة</p><p class="mt-2 text-sm text-slate-500">تأكد من تشغيل Flask على المنفذ 5100.</p></div>`;
+    }
+  }
+
+  document.querySelectorAll('.nav-btn').forEach(button => button.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+    button.classList.add('active');
+    currentView=(button as HTMLElement).dataset.view!;
+    renderView();
+  }));
+  content.addEventListener('click', event => {
+    const target=(event.target as HTMLElement).closest('[data-go]') as HTMLElement|null;
+    if (target) { document.querySelector(`.nav-btn[data-view="${target.dataset.go}"]`)?.dispatchEvent(new Event('click')); }
+  });
+  renderView();
+</script>
